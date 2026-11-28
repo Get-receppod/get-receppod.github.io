@@ -30,17 +30,17 @@ button{font:inherit;cursor:pointer;border-radius:.7rem;border:1px solid var(--ln
 .err{color:var(--er);margin:.8rem 0 0;min-height:1.4em;font-size:.95rem}
 .bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:.9rem}
 .bar .r{display:flex;gap:.5rem;flex-wrap:wrap}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.5rem;margin-bottom:.8rem}
-.st{background:var(--card);border:1px solid var(--ln);border-radius:.8rem;padding:.45rem .7rem}
+.stats{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin-bottom:.8rem}.sg{display:grid;gap:.5rem;flex:1 1 20rem}.sg:first-child{flex-grow:5}.sg:last-child{flex-grow:2;flex-basis:9rem}
+.st{display:flex;flex-direction:column;justify-content:space-between;min-height:3.6rem;background:var(--card);border:1px solid var(--ln);border-radius:.8rem;padding:.45rem .7rem}
 .st b{display:block;font-size:1.2rem;font-weight:600;line-height:1.15}
-.st span{font-size:.75rem;color:var(--mu)}
+.st span{line-height:1.2;font-size:.75rem;color:var(--mu)}
 .tw{overflow-x:auto;border:1px solid var(--ln);border-radius:1rem;background:var(--card)}
-table{border-collapse:collapse;width:100%;min-width:44rem}
-th,td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:.85rem}
-th{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);cursor:pointer;user-select:none}
+table{border-collapse:collapse;width:100%;min-width:66rem;table-layout:fixed}
+th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--ln);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.85rem}
+th{white-space:normal!important;vertical-align:bottom;line-height:1.2;font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);cursor:pointer;user-select:none}
 tr:last-child td{border-bottom:0}
 .pill{display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:600;border:1px solid currentColor}
-.p-aktivni{color:var(--ok)}.p-zkusebni{color:var(--wa)}.p-odklad{color:var(--wa)}.p-pozastaveno{color:var(--er)}.p-zruseno{color:var(--er)}.p-none{color:var(--mu)}
+.p-aktivni{color:var(--ok)}.p-zkusebni{color:var(--wa)}.p-odklad{color:var(--wa)}.p-pozastaveno{color:var(--er)}.p-zruseno{color:var(--er)}.p-none,.p-registrace{color:var(--mu)}.p-ukonceno{color:var(--er)}
 .mu{color:var(--mu)}
 h2{font-size:1rem;margin:1.1rem 0 .3rem;font-weight:600}
 .hid{display:none}
@@ -60,14 +60,16 @@ h2{font-size:1rem;margin:1.1rem 0 .3rem;font-weight:600}
   <div class="bar"><div><h1>Zákazníci</h1><p class="sub" id="who" style="margin:0"></p></div>
     <div class="r"><button id="rf">Obnovit</button><button id="ex">Stáhnout tabulku (CSV)</button><button id="lo">Odhlásit</button></div></div>
   <div class="stats" id="stats"></div>
-  <div class="bar"><input id="q" type="search" placeholder="Hledat e-mail nebo tarif…" style="max-width:360px"><span class="mu" id="cn"></span></div>
-  <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
-  <div id="frf" class="hid"><h2>Firmy (nastavení recepce)</h2>
-    <p class="sub">Firmy z tabulky businesses; e-mail majitele je vždy v prvním sloupci.</p>
-    <div class="tw"><table><thead><tr><th>E-mail</th><th>Firma</th><th>Tarif v aplikaci</th><th>Tým</th><th>Lidé</th></tr></thead><tbody id="fb"></tbody></table></div></div>
+  <div class="bar"><input id="q" type="search" placeholder="Hledat e-mail, firmu nebo tarif…" style="max-width:360px"><span class="mu"><span id="cn"></span> · <span id="up"></span></span></div>
+  <h2>Sólo <span class="mu" id="n1"></span></h2>
+  <div class="tw"><table><thead><tr id="th1"></tr></thead><tbody id="tb1"></tbody></table></div>
+  <div class="tw" style="margin-top:.6rem"><table><thead><tr id="th3"></tr></thead><tbody id="tb3"></tbody></table></div>
+  <h2>Tým <span class="mu" id="n2"></span></h2>
+  <div class="tw"><table><thead><tr id="th2"></tr></thead><tbody id="tb2"></tbody></table></div>
+  <div class="tw" style="margin-top:.6rem"><table><thead><tr id="th4"></tr></thead><tbody id="tb4"></tbody></table></div>
   <div id="orf" class="hid"><h2>Předplatná bez přiřazeného účtu</h2>
     <p class="sub">Nákupy, které zatím nejde spárovat s e-mailem.</p>
-    <div class="tw"><table><thead><tr><th>Tarif</th><th>Období</th><th>Lidé</th><th>Stav</th><th>Cena</th><th>Země</th><th>Prostředí</th><th>Konec</th></tr></thead><tbody id="ob"></tbody></table></div></div>
+    <div class="tw"><table><thead><tr><th>Tarif</th><th>Období</th><th>Uživatelé</th><th>Stav</th><th>Cena</th><th>Země</th><th>Konec</th></tr></thead><tbody id="ob"></tbody></table></div></div>
   <p class="err" id="ae"></p>
 </div>
 
@@ -75,15 +77,22 @@ h2{font-size:1rem;margin:1.1rem 0 .3rem;font-weight:600}
 const SB={u:"https://ijrslhxomgpbcydsryvs.supabase.co",k:"sb_publishable_nCpmQWhySl5nrB9uLge-ag_KhUXLnVd"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let tok=null,mail="",rows=[],sortK="registrace",sortD=-1;
-const COLS=[["email","E-mail"],["registrace","Registrace"],["tarif","Tarif"],["obdobi","Období"],["pocet_lidi","Lidé"],["stav","Stav"],["cena","Cena"],["konec_obdobi","Konec období"],["zeme","Země"],["prostredi","Prostředí"]];
-const STAV={aktivni:"Aktivní",zkusebni:"Zkušební doba",odklad:"Odklad platby",pozastaveno:"Pozastaveno",zruseno:"Zrušeno"};
+let tok=null,rt=null,busy=0,mail="",rows=[],sortK="registrace",sortD=-1;
+const COLS=[["email","E-mail"],["firma","Firma"],["registrace","Registrace"],["tarif","Tarif"],["obdobi","Období"],["pocet_lidi","Uživatelé"],["stav","Stav"],["cena","Cena"],["konec_obdobi","Konec období"],["zeme","Země"]];
+const W={email:16,firma:14,registrace:10,tarif:10,obdobi:8,pocet_lidi:8,stav:12,cena:8,konec_obdobi:9,zeme:5};
+const STAV={registrace:"Registrace",ukonceno:"Ukončeno",aktivni:"Aktivní",zkusebni:"Zkušební doba",odklad:"Odklad platby",pozastaveno:"Pozastaveno",zruseno:"Zrušeno"};
 const OBD={mesicne:"měsíčně",rocne:"ročně"};
 const fd=v=>{if(!v)return"";const d=new Date(v);return isNaN(d)?"":d.toLocaleDateString("cs-CZ")};
 const fc=(c,m)=>c==null||c===""?"":new Intl.NumberFormat("cs-CZ",{style:"currency",currency:m||"CZK",minimumFractionDigits:0,maximumFractionDigits:2}).format(c);
 const pill=s=>`<span class="pill p-${s||"none"}">${esc(STAV[s]||"bez předplatného")}</span>`;
-async function api(path){
+async function refresh(){
+  if(!rt)return false;
+  try{const r=await fetch(SB.u+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SB.k,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:rt})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)return false;tok=j.access_token;rt=j.refresh_token||rt;return true}catch(e){return false}
+}
+async function api(path,again){
   const r=await fetch(SB.u+path,{headers:{apikey:SB.k,Authorization:"Bearer "+tok,Accept:"application/json"}});
+  if((r.status==401||r.status==403)&&!again&&await refresh())return api(path,1);
   if(r.status==401||r.status==403)throw new Error("auth");
   if(!r.ok)throw new Error("http "+r.status);
   return r.json();
@@ -95,49 +104,71 @@ $("f").addEventListener("submit",async ev=>{
     const r=await fetch(SB.u+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:SB.k,"Content-Type":"application/json"},body:JSON.stringify({email:$("e").value.trim(),password:$("p").value})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.access_token){$("le").textContent="Špatný e-mail nebo heslo.";return}
-    tok=j.access_token;mail=$("e").value.trim();$("p").value="";
+    tok=j.access_token;rt=j.refresh_token||null;mail=$("e").value.trim();$("p").value="";
     $("lg").classList.add("hid");$("ap").classList.remove("hid");$("who").textContent="Přihlášena: "+mail;
     await load();
   }catch(x){$("le").textContent="Nepodařilo se připojit. Zkontrolujte internet."}
   finally{$("lb").disabled=false}
 });
-async function load(){
-  $("ae").textContent="";
+async function load(silent){
+  if(busy)return;busy=1;
+  if(!silent)$("ae").textContent="";
   try{
-    rows=await api("/rest/v1/prehled_zakazniku?select=*&order=registrace.desc&limit=5000");
+    rows=await api("/rest/v1/rpc/prehled_firem");rows.forEach(r=>{
+      r.bez=!r.stav;
+      if(!r.nastaveno){r.stav="registrace";return}
+      if(!r.stav||r.stav=="zruseno")r.stav="pozastaveno";
+      if(r.stav=="pozastaveno"&&r.konec_obdobi&&Date.now()-new Date(r.konec_obdobi)>60*864e5)r.stav="ukonceno";
+    });
     let orf=[];try{orf=await api("/rest/v1/predplatne_nepropojena?select=*&order=aktualizovano.desc&limit=500")}catch(e){}
-    let frm=[];try{frm=await api("/rest/v1/rpc/prehled_firem")}catch(e){}
-    render();renderOrf(orf);renderFirmy(frm);
+    render();renderOrf(orf);$("ae").textContent="";$("up").textContent="aktualizováno "+new Date().toLocaleTimeString("cs-CZ");
     if(!rows.length)$("ae").textContent="Zatím tu nikdo není, nebo tento účet nemá k přehledu přístup.";
   }catch(e){
-    $("ae").textContent=e.message=="auth"?"Platnost přihlášení vypršela nebo nemáte oprávnění. Přihlaste se znovu.":"Přehled se nepodařilo načíst. Zkontrolujte, že je v Supabase spuštěný soubor 01_tabulky.sql.";
-  }
+    if(e.message=="auth"||!silent)$("ae").textContent=e.message=="auth"?"Platnost přihlášení vypršela nebo nemáte oprávnění. Přihlaste se znovu.":"Přehled se nepodařilo načíst. Zkontrolujte připojení a že je v Supabase vytvořená funkce prehled_firem.";
+  }finally{busy=0}
+}
+setInterval(()=>{if(tok&&!document.hidden)load(true)},15000);
+document.addEventListener("visibilitychange",()=>{if(tok&&!document.hidden)load(true)});
+function cell(r,k){
+  if(k=="email")return esc(r.email);
+  if(k=="firma")return esc(r.firma||"");
+  if(k=="registrace"||k=="konec_obdobi")return fd(r[k]);
+  if(k=="obdobi")return esc(OBD[r.obdobi]||"");
+  if(k=="stav")return pill(r.stav);
+  if(k=="cena")return fc(r.cena,r.mena);
+  if(k=="uzivatele"||k=="pocet_lidi")return r[k]!=null?esc(r[k]):"";
+  if(k=="prostredi")return `<span class="mu">${esc(r.prostredi||"")}</span>`;
+  if(k=="tarif"){const t=String(r.tarif||"");return esc(/plus/i.test(t)?"Plus":/basic/i.test(t)?"Basic":t)}
+  return esc(r[k]||"");
+}
+function tbl(thId,tbId,list,cols){
+  $(thId).innerHTML=cols.map(([k,t])=>`<th data-k="${k}" style="width:${W[k]}%">${t}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("");
+  $(tbId).innerHTML=list.length?list.map(r=>"<tr>"+cols.map(([k])=>`<td>${cell(r,k)}</td>`).join("")+"</tr>").join(""):`<tr><td class="mu" colspan="${cols.length}">Zatím nikdo.</td></tr>`;
 }
 function render(){
   const q=$("q").value.trim().toLowerCase();
-  let list=rows.filter(r=>!q||(r.email||"").toLowerCase().includes(q)||(r.tarif||"").toLowerCase().includes(q));
+  let list=rows.filter(r=>!q||(r.email||"").toLowerCase().includes(q)||(r.firma||"").toLowerCase().includes(q)||(r.tarif||"").toLowerCase().includes(q));
   list.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*sortD});
-  $("th").innerHTML=COLS.map(([k,t])=>`<th data-k="${k}">${t}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("");
-  $("tb").innerHTML=list.map(r=>`<tr><td>${esc(r.email)}</td><td>${fd(r.registrace)}</td><td>${esc(r.tarif||"")}</td><td>${esc(OBD[r.obdobi]||"")}</td><td>${r.pocet_lidi!=null?esc(r.pocet_lidi):""}</td><td>${pill(r.stav)}</td><td>${fc(r.cena,r.mena)}</td><td>${fd(r.konec_obdobi)}</td><td>${esc(r.zeme||"")}</td><td class="mu">${esc(r.prostredi||"")}</td></tr>`).join("");
+  const g=(t,b)=>list.filter(r=>!!r.tym==t&&!!r.bez==b),solo=g(false,false),team=g(true,false),soloB=g(false,true),teamB=g(true,true);
+  tbl("th1","tb1",solo,COLS);tbl("th2","tb2",team,COLS);tbl("th3","tb3",soloB,COLS);tbl("th4","tb4",teamB,COLS);
+  $("n1").textContent="("+solo.length+")";$("n2").textContent="("+team.length+")";
   $("cn").textContent=list.length+" z "+rows.length;
-  const c=s=>rows.filter(r=>r.stav==s).length,wk=Date.now()-7*864e5;
-  $("stats").innerHTML=[["Registrovaných",rows.length],["Za 7 dní",rows.filter(r=>new Date(r.registrace)>wk).length],["Aktivních",c("aktivni")],["Zkušební doba",c("zkusebni")],["Odklad platby",c("odklad")],["Pozastaveno",c("pozastaveno")],["Zrušeno",c("zruseno")],["Bez předplatného",rows.filter(r=>!r.stav).length]].map(([t,n])=>`<div class="st"><b>${n}</b><span>${t}</span></div>`).join("");
-}
-function renderFirmy(o){
-  $("frf").classList.toggle("hid",!o.length);
-  $("fb").innerHTML=o.map(r=>`<tr><td>${esc(r.email||"")}</td><td>${esc(r.firma||"")}</td><td>${esc(r.plan=="plus"?"Plus":r.plan=="basic"?"Basic":(r.plan||""))}</td><td>${r.tym?"Tým":"Solo"}</td><td>${r.pocet_lidi!=null?esc(r.pocet_lidi):""}</td></tr>`).join("");
+  const c=s=>rows.filter(r=>r.stav==s).length,d=n=>rows.filter(r=>Date.now()-new Date(r.registrace)<n*864e5).length;
+  const tl=a=>a.map(([t,n])=>`<div class="st"><b>${n}</b><span>${t}</span></div>`).join("");
+  $("stats").innerHTML=`<div class="sg" style="grid-template-columns:repeat(5,1fr)">${tl([["Registrace",c("registrace")],["Aktivní",c("aktivni")+c("odklad")],["Pozastaveno",c("pozastaveno")],["Ukončeno",c("ukonceno")],["Zkušební doba",c("zkusebni")]])}</div><div class="sg" style="grid-template-columns:repeat(2,1fr)">${tl([["Za 7 dní",d(7)],["Za 30 dní",d(30)]])}</div>`;
 }
 function renderOrf(o){
   $("orf").classList.toggle("hid",!o.length);
-  $("ob").innerHTML=o.map(r=>`<tr><td>${esc(r.tarif||"")}</td><td>${esc(OBD[r.obdobi]||"")}</td><td>${r.pocet_lidi!=null?esc(r.pocet_lidi):""}</td><td>${pill(r.stav)}</td><td>${fc(r.cena,r.mena)}</td><td>${esc(r.zeme||"")}</td><td>${esc(r.prostredi||"")}</td><td>${fd(r.konec_obdobi)}</td></tr>`).join("");
+  $("ob").innerHTML=o.map(r=>`<tr><td>${esc(r.tarif||"")}</td><td>${esc(OBD[r.obdobi]||"")}</td><td>${r.pocet_lidi!=null?esc(r.pocet_lidi):""}</td><td>${pill(r.stav)}</td><td>${fc(r.cena,r.mena)}</td><td>${esc(r.zeme||"")}</td><td>${fd(r.konec_obdobi)}</td></tr>`).join("");
 }
-$("th").addEventListener("click",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(sortK==k)sortD=-sortD;else{sortK=k;sortD=1}render()});
+["th1","th2","th3","th4"].forEach(id=>$(id).addEventListener("click",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(sortK==k)sortD=-sortD;else{sortK=k;sortD=1}render()}));
 $("q").addEventListener("input",render);
 $("rf").onclick=load;
-$("lo").onclick=()=>{tok=null;rows=[];$("ap").classList.add("hid");$("lg").classList.remove("hid");$("tb").innerHTML=""};
+$("lo").onclick=()=>{tok=null;rt=null;rows=[];$("ap").classList.add("hid");$("lg").classList.remove("hid");["tb1","tb2","tb3","tb4"].forEach(i=>$(i).innerHTML="")};
 $("ex").onclick=()=>{
-  const cell=v=>'"'+String(v==null?"":v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
-  const csv="﻿"+COLS.map(c=>cell(c[1])).join(";")+"\n"+rows.map(r=>COLS.map(([k])=>cell(k=="stav"?(STAV[r[k]]||""):k=="obdobi"?(OBD[r[k]]||""):r[k])).join(";")).join("\n");
+  const cell0=v=>'"'+String(v==null?"":v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
+  const CC=[["typ","Typ"],...COLS];
+  const csv="\ufeff"+CC.map(c=>cell0(c[1])).join(";")+"\n"+rows.map(r=>CC.map(([k])=>cell0(k=="typ"?(r.tym?"Tým":"Sólo"):k=="stav"?(STAV[r[k]]||""):k=="obdobi"?(OBD[r[k]]||""):r[k])).join(";")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="receppod-zakaznici.csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 };
 </script></div></body></html>
