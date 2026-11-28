@@ -62,6 +62,9 @@ h2{font-size:1.1rem;margin:1.4rem 0 .4rem;font-weight:600}
   <div class="stats" id="stats"></div>
   <div class="bar"><input id="q" type="search" placeholder="Hledat e-mail nebo tarif…" style="max-width:360px"><span class="mu" id="cn"></span></div>
   <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
+  <div id="frf" class="hid"><h2>Firmy (nastavení recepce)</h2>
+    <p class="sub">Firmy z tabulky businesses; e-mail majitele je vždy v prvním sloupci.</p>
+    <div class="tw"><table><thead><tr><th>E-mail</th><th>Firma</th><th>Tarif v aplikaci</th><th>Tým</th><th>Lidé</th></tr></thead><tbody id="fb"></tbody></table></div></div>
   <div id="orf" class="hid"><h2>Předplatná bez přiřazeného účtu</h2>
     <p class="sub">Nákupy, které zatím nejde spárovat s e-mailem.</p>
     <div class="tw"><table><thead><tr><th>Tarif</th><th>Období</th><th>Lidé</th><th>Stav</th><th>Cena</th><th>Země</th><th>Prostředí</th><th>Konec</th></tr></thead><tbody id="ob"></tbody></table></div></div>
@@ -103,7 +106,8 @@ async function load(){
   try{
     rows=await api("/rest/v1/prehled_zakazniku?select=*&order=registrace.desc&limit=5000");
     let orf=[];try{orf=await api("/rest/v1/predplatne_nepropojena?select=*&order=aktualizovano.desc&limit=500")}catch(e){}
-    render();renderOrf(orf);
+    let frm=[];try{frm=await api("/rest/v1/rpc/prehled_firem")}catch(e){}
+    render();renderOrf(orf);renderFirmy(frm);
     if(!rows.length)$("ae").textContent="Zatím tu nikdo není, nebo tento účet nemá k přehledu přístup.";
   }catch(e){
     $("ae").textContent=e.message=="auth"?"Platnost přihlášení vypršela nebo nemáte oprávnění. Přihlaste se znovu.":"Přehled se nepodařilo načíst. Zkontrolujte, že je v Supabase spuštěný soubor 01_tabulky.sql.";
@@ -118,6 +122,10 @@ function render(){
   $("cn").textContent=list.length+" z "+rows.length;
   const c=s=>rows.filter(r=>r.stav==s).length,wk=Date.now()-7*864e5;
   $("stats").innerHTML=[["Registrovaných",rows.length],["Za 7 dní",rows.filter(r=>new Date(r.registrace)>wk).length],["Aktivních",c("aktivni")],["Zkušební doba",c("zkusebni")],["Odklad platby",c("odklad")],["Pozastaveno",c("pozastaveno")],["Zrušeno",c("zruseno")],["Bez předplatného",rows.filter(r=>!r.stav).length]].map(([t,n])=>`<div class="st"><b>${n}</b><span>${t}</span></div>`).join("");
+}
+function renderFirmy(o){
+  $("frf").classList.toggle("hid",!o.length);
+  $("fb").innerHTML=o.map(r=>`<tr><td>${esc(r.email||"")}</td><td>${esc(r.firma||"")}</td><td>${esc(r.plan=="plus"?"Plus":r.plan=="basic"?"Basic":(r.plan||""))}</td><td>${r.tym?"Tým":"Solo"}</td><td>${r.pocet_lidi!=null?esc(r.pocet_lidi):""}</td></tr>`).join("");
 }
 function renderOrf(o){
   $("orf").classList.toggle("hid",!o.length);
