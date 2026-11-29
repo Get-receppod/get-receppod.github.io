@@ -1,0 +1,174 @@
+workflows:
+  receppod-ios:
+    name: Receppod iOS (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      # Název musí přesně souhlasit s názvem integrace v Codemagicu
+      # (Teams > Personal account > Integrations > App Store Connect)
+      app_store_connect: Receppod ASC
+    environment:
+      xcode: latest
+      node: 20
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.receppod.app
+      vars:
+        BUNDLE_ID: com.receppod.app
+    scripts:
+      - name: Příprava souborů aplikace
+        script: |
+          mkdir -p www assets
+          cp recepce.html www/index.html
+          cp icon-only.png assets/icon-only.png
+      - name: Instalace npm balíčků
+        script: npm install
+      - name: Vytvoření iOS projektu
+        script: |
+          # Plugin pro nákupy (StoreKit 2) vyžaduje novější iOS než základ Capacitoru (iOS 14).
+          # "cap add" projekt vytvoří, ale instalace pluginů na iOS 14 spadne, proto "|| true".
+          # Minimální verzi iOS si přečteme přímo z pluginu (nejméně 15.0), nastavíme ji
+          # v Podfile i v projektu a pak "cap sync" plugin doinstaluje.
+          npx cap add ios || true
+          MIN=$(grep -hE "deployment_target|platform *=" node_modules/@capgo/native-purchases/*.podspec 2>/dev/null | grep -oE "[0-9]+\.[0-9]+" | sort -V | tail -1)
+          MIN=$(printf '%s\n%s\n' "${MIN:-15.0}" "15.0" | sort -V | tail -1)
+          echo "Minimální verze iOS: $MIN"
+          sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '$MIN'/" ios/App/Podfile
+          sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = $MIN;/g" ios/App/App.xcodeproj/project.pbxproj
+          grep -n "platform :ios" ios/App/Podfile
+          # Nový Xcode už nepodporuje cíle starší než iOS 15. Capacitor a jeho pluginy mají v Podfile
+          # i v podspecech uvedeno 14.0, proto u všech "Pods" nastavíme minimální verzi sami.
+          MINV="$MIN" python3 - <<'PY'
+          import os
+          p = "ios/App/Podfile"
+          s = open(p, encoding="utf8").read()
+          mark = "# Receppod: minimální iOS pro všechny Pods"
+          if mark not in s:
+              fix = (
+                  "  " + mark + "\n"
+                  "  installer.pods_project.targets.each do |t|\n"
+                  "    t.build_configurations.each do |c|\n"
+                  "      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '" + os.environ["MINV"] + "'\n"
+                  "    end\n"
+                  "  end\n"
+              )
+              key = "assertDeploymentTarget(installer)\n"
+              if key not in s:
+                  raise SystemExit("V Podfile chybí post_install, oprava se nedá vložit")
+              s = s.replace(key, key + fix, 1)
+              open(p, "w", encoding="utf8").write(s)
+          print("Podfile po úpravě:")
+          print(s[s.find("post_install"):])
+          PY
+          npx cap sync ios
+          npx capacitor-assets generate --ios --splashBackgroundColor "#faf3e1" --splashBackgroundColorDark "#000000"
+      - name: Oznámení (Push Notifications)
+        script: |
+          set -e
+          # 1) Povolení "Push Notifications" v aplikaci (soubor s oprávněními)
+          ENT=ios/App/App/App.entitlements
+          rm -f "$ENT"
+          /usr/libexec/PlistBuddy -c "Add :aps-environment string production" "$ENT"
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's|(PRODUCT_BUNDLE_IDENTIFIER = com\.receppod\.app;)|\1 CODE_SIGN_ENTITLEMENTS = App/App.entitlements;|' "$PBX"
+          echo "Odkazů na oprávnění v projektu: $(grep -c 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements' "$PBX")"
+          grep -q 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements' "$PBX"
+          # 2) AppDelegate musí předat Capacitoru token zařízení (pokud tam ještě není)
+          python3 - <<'PY'
+          import re
+          p = "ios/App/App/AppDelegate.swift"
+          s = open(p, encoding="utf8").read()
+          if "capacitorDidRegisterForRemoteNotifications" not in s:
+              add = """
+              func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+                  NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+              }
+
+              func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+                  NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+              }
+          """
+              i = s.rstrip().rfind("}")
+              s = s[:i].rstrip("\n") + "\n" + add + "\n}\n"
+              open(p, "w", encoding="utf8").write(s)
+              print("AppDelegate doplněn")
+          else:
+              print("AppDelegate už token předává")
+          PY
+      - name: Nastavení Info.plist
+        script: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Kamera se používá pouze tehdy, když ji sami zapnete v aplikaci." $PLIST || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $PLIST || true
+      - name: Verze a číslo buildu
+        script: |
+          cd ios/App
+          agvtool new-marketing-version 1.0
+          agvtool new-version -all $BUILD_NUMBER
+      - name: Podpis aplikace
+        script: |
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+          echo "--- Nalezené podpisové certifikáty ---"
+          security find-identity -v -p codesigning || true
+      - name: Sestavení IPA
+        script: |
+          set +e
+          xcode-project build-ipa \
+            --workspace ios/App/App.xcworkspace \
+            --scheme App
+          STATUS=$?
+          if [ $STATUS -ne 0 ]; then
+            echo "=================== DŮVOD CHYBY ==================="
+            ls -la /tmp/xcodebuild_logs/ || true
+            grep -h -E "error:|ARCHIVE FAILED|requires a development team|provisioning|No profile|Signing" /tmp/xcodebuild_logs/*.log | sort -u | head -60
+            echo "=================== KONEC ==================="
+          fi
+          exit $STATUS
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+
+  asc-texty:
+    name: ASC předplatná - texty (zkouška)
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    integrations:
+      # Stejná integrace jako u aplikace (klíč Receppod, ne RevizOFF)
+      app_store_connect: Receppod ASC
+    environment:
+      vars:
+        APP_ID: "6837732880"
+        # "--zkouska" = jen zkouška, nic se nezapíše.
+        # Zápis jednoho předplatného: "--zapsat --jen=rp_solo_basic_m"
+        # Zápis všech: "--zapsat"
+        ARGS: "--zkouska"
+    scripts:
+      - name: Instalace
+        script: |
+          pip3 install --quiet pyjwt cryptography requests || pip3 install --quiet --break-system-packages pyjwt cryptography requests
+      - name: Doplnění textů předplatných
+        script: python3 asc_texty.py $ARGS
+
+  asc-urovne:
+    name: ASC predplatna - poradi urovni (zkouska)
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    integrations:
+      app_store_connect: Receppod ASC
+    environment:
+      vars:
+        APP_ID: "6837732880"
+        # "--zkouska" = jen zkouska, nic se nezmeni. Zapis vsech urovni: "--zapsat"
+        ARGS: "--zkouska"
+    scripts:
+      - name: Instalace
+        script: |
+          pip3 install --quiet pyjwt cryptography requests || pip3 install --quiet --break-system-packages pyjwt cryptography requests
+      - name: Nastaveni poradi urovni
+        script: python3 asc_urovne.py $ARGS
