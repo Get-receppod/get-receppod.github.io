@@ -30,9 +30,9 @@ button{font:inherit;cursor:pointer;border-radius:.7rem;border:1px solid var(--ln
 .err{color:var(--er);margin:.8rem 0 0;min-height:1.4em;font-size:.95rem}
 .bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:.9rem}
 .bar .r{display:flex;gap:.5rem;flex-wrap:wrap}
-.stats{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin-bottom:.8rem}.sg{display:grid;gap:.5rem;flex:1 1 20rem}.sg:first-child{flex-grow:5}.sg:last-child{flex-grow:2;flex-basis:9rem}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-bottom:.9rem}
 .st{display:flex;flex-direction:column;justify-content:space-between;min-height:3.6rem;background:var(--card);border:1px solid var(--ln);border-radius:.8rem;padding:.45rem .7rem}
-.st b{display:block;font-size:1.2rem;font-weight:600;line-height:1.15}
+.st b{display:block;font-size:1.2rem;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 .st span{line-height:1.2;font-size:.75rem;color:var(--mu)}
 .tw{overflow-x:auto;border:1px solid var(--ln);border-radius:1rem;background:var(--card)}
 table{border-collapse:collapse;width:100%;min-width:66rem;table-layout:fixed}
@@ -60,7 +60,7 @@ h2{font-size:1rem;margin:1.1rem 0 .3rem;font-weight:600}
   <div class="bar"><div><h1>Zákazníci</h1><p class="sub" id="who" style="margin:0"></p></div>
     <div class="r"><button id="rf">Obnovit</button><button id="ex">Stáhnout tabulku (CSV)</button><button id="lo">Odhlásit</button></div></div>
   <div class="stats" id="stats"></div>
-  <div class="bar"><input id="q" type="search" placeholder="Hledat e-mail nebo tarif…" style="max-width:360px"><span class="mu"><span id="cn"></span> · <span id="up"></span></span></div>
+  <div class="bar"><input id="q" type="search" placeholder="Hledat e-mail…" style="max-width:360px"></div>
   <h2>Sólo <span class="mu" id="n1"></span></h2>
   <div class="tw"><table><thead><tr id="th1"></tr></thead><tbody id="tb1"></tbody></table></div>
   <div class="tw" style="margin-top:.6rem"><table><thead><tr id="th3"></tr></thead><tbody id="tb3"></tbody></table></div>
@@ -77,11 +77,11 @@ h2{font-size:1rem;margin:1.1rem 0 .3rem;font-weight:600}
 const SB={u:"https://ijrslhxomgpbcydsryvs.supabase.co",k:"sb_publishable_nCpmQWhySl5nrB9uLge-ag_KhUXLnVd"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let tok=null,rt=null,busy=0,mail="",rows=[],sortK="registrace",sortD=-1;
+let tok=null,rt=null,busy=0,mail="",paid=null,rows=[],sortK="registrace",sortD=-1;
 const COLS=[["email","E-mail"],["registrace","Registrace"],["tarif","Tarif"],["obdobi","Období"],["pocet_lidi","Uživatelé"],["stav","Stav"],["cena","Cena"],["konec_obdobi","Konec období"],["zeme","Země"]];
-const W={email:24,registrace:11,tarif:10,obdobi:9,pocet_lidi:9,stav:13,cena:9,konec_obdobi:10,zeme:5};
+const W={email:22,registrace:11,tarif:9,obdobi:10,pocet_lidi:9,stav:14,cena:9,konec_obdobi:10,zeme:6};
 const STAV={registrace:"Registrace",ukonceno:"Ukončeno",aktivni:"Aktivní",zkusebni:"Zkušební doba",odklad:"Odklad platby",pozastaveno:"Pozastaveno",zruseno:"Zrušeno"};
-const OBD={mesicne:"měsíčně",rocne:"ročně"};
+const OBD={mesicne:"měsíc",rocne:"rok"};
 const fd=v=>{if(!v)return"";const d=new Date(v);return isNaN(d)?"":d.toLocaleDateString("cs-CZ")};
 const fc=(c,m)=>c==null||c===""?"":new Intl.NumberFormat("cs-CZ",{style:"currency",currency:m||"CZK",minimumFractionDigits:0,maximumFractionDigits:2}).format(c);
 const pill=s=>`<span class="pill p-${s||"none"}">${esc(STAV[s]||"bez předplatného")}</span>`;
@@ -120,8 +120,9 @@ async function load(silent){
       if(!r.stav||r.stav=="zruseno")r.stav="pozastaveno";
       if(r.stav=="pozastaveno"&&r.konec_obdobi&&Date.now()-new Date(r.konec_obdobi)>60*864e5)r.stav="ukonceno";
     });
+    try{paid=await api("/rest/v1/rpc/celkem_platby")}catch(e){paid=null}
     let orf=[];try{orf=await api("/rest/v1/predplatne_nepropojena?select=*&order=aktualizovano.desc&limit=500")}catch(e){}
-    render();renderOrf(orf);$("ae").textContent="";$("up").textContent="aktualizováno "+new Date().toLocaleTimeString("cs-CZ");
+    render();renderOrf(orf);$("ae").textContent="";
     if(!rows.length)$("ae").textContent="Zatím tu nikdo není, nebo tento účet nemá k přehledu přístup.";
   }catch(e){
     if(e.message=="auth"||!silent)$("ae").textContent=e.message=="auth"?"Platnost přihlášení vypršela nebo nemáte oprávnění. Přihlaste se znovu.":"Přehled se nepodařilo načíst. Zkontrolujte připojení a že je v Supabase vytvořená funkce prehled_firem.";
@@ -147,15 +148,20 @@ function tbl(thId,tbId,list,cols){
 }
 function render(){
   const q=$("q").value.trim().toLowerCase();
-  let list=rows.filter(r=>!q||(r.email||"").toLowerCase().includes(q)||(r.tarif||"").toLowerCase().includes(q));
+  let list=rows.filter(r=>!q||(r.email||"").toLowerCase().includes(q));
   list.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*sortD});
   const g=(t,b)=>list.filter(r=>!!r.tym==t&&!!r.bez==b),solo=g(false,false),team=g(true,false),soloB=g(false,true),teamB=g(true,true);
   tbl("th1","tb1",solo,COLS);tbl("th2","tb2",team,COLS);tbl("th3","tb3",soloB,COLS);tbl("th4","tb4",teamB,COLS);
   $("n1").textContent="("+solo.length+")";$("n2").textContent="("+team.length+")";
-  $("cn").textContent=list.length+" z "+rows.length;
   const c=s=>rows.filter(r=>r.stav==s).length,d=n=>rows.filter(r=>Date.now()-new Date(r.registrace)<n*864e5).length;
   const tl=a=>a.map(([t,n])=>`<div class="st"><b>${n}</b><span>${t}</span></div>`).join("");
-  $("stats").innerHTML=`<div class="sg" style="grid-template-columns:repeat(5,1fr)">${tl([["Registrace",c("registrace")],["Aktivní",c("aktivni")+c("odklad")],["Pozastaveno",c("pozastaveno")],["Ukončeno",c("ukonceno")],["Zkušební doba",c("zkusebni")]])}</div><div class="sg" style="grid-template-columns:repeat(2,1fr)">${tl([["Za 7 dní",d(7)],["Za 30 dní",d(30)]])}</div>`;
+  $("stats").innerHTML=tl([["Registrace",c("registrace")],["Aktivní",c("aktivni")+c("odklad")],["Pozastaveno",c("pozastaveno")],["Ukončeno",c("ukonceno")],["Zkušební doba",c("zkusebni")],["Za 7 dní",d(7)],["Za 30 dní",d(30)],["Celkem vybráno",paidTxt()]]);
+}
+// Součet všech plateb, které server zapsal (každá platba zvlášť, nikdy se zpětně nepřepočítává)
+function paidTxt(){
+  if(!Array.isArray(paid))return"–";
+  const l=paid.filter(x=>+x.soucet>0);
+  return l.length?l.map(x=>fc(+x.soucet,x.mena||"CZK")).join(" + "):fc(0,"CZK");
 }
 function renderOrf(o){
   $("orf").classList.toggle("hid",!o.length);
