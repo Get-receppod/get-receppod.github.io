@@ -83,6 +83,7 @@ const W={email:25,registrace:13,tarif:9,obdobi:9,pocet_lidi:10,cena:11,stav:15,z
 const STAV={registrace:"Registrace",ukonceno:"Ukončeno",aktivni:"Aktivní",zkusebni:"Zkušební doba",odklad:"Odklad platby",pozastaveno:"Pozastaveno",zruseno:"Zrušeno"};
 const OBD={mesicne:"měsíc",rocne:"rok"};
 const fd=v=>{if(!v)return"";const d=new Date(v);return isNaN(d)?"":d.toLocaleDateString("cs-CZ")};
+const fn=c=>new Intl.NumberFormat("cs-CZ",{maximumFractionDigits:2}).format(c);
 const fc=(c,m)=>c==null||c===""?"":new Intl.NumberFormat("cs-CZ",{style:"currency",currency:m||"CZK",minimumFractionDigits:0,maximumFractionDigits:2}).format(c);
 const pill=s=>`<span class="pill p-${s||"none"}">${esc(STAV[s]||"bez předplatného")}</span>`;
 async function refresh(){
@@ -156,13 +157,13 @@ function render(){
   $("n1").textContent="("+solo.length+")";$("n2").textContent="("+team.length+")";
   const c=s=>rows.filter(r=>r.stav==s).length,d=n=>rows.filter(r=>Date.now()-new Date(r.registrace)<n*864e5).length;
   const tl=a=>a.map(([t,n])=>`<div class="st"><b>${n}</b><span>${t}</span></div>`).join("");
-  $("stats").innerHTML=tl([["Registrace",c("registrace")],["Aktivní",c("aktivni")+c("odklad")],["Pozastaveno",c("pozastaveno")],["Ukončeno",c("ukonceno")],["Zkušební doba",c("zkusebni")],["Za 7 dní",d(7)],["Za 30 dní",d(30)],["Celkem vybráno",paidTxt()]]);
+  $("stats").innerHTML=tl([["Registrace",c("registrace")],["Aktivní",c("aktivni")+c("odklad")],["Pozastaveno",c("pozastaveno")],["Ukončeno",c("ukonceno")],["Zkušební doba",c("zkusebni")],["Za 7 dní",d(7)],["Za 30 dní",d(30)],["Celkem",paidTxt()]]);
 }
 // Součet všech plateb, které server zapsal (každá platba zvlášť, nikdy se zpětně nepřepočítává)
 function paidTxt(){
   if(!Array.isArray(paid))return"–";
   const l=paid.filter(x=>+x.soucet>0);
-  return l.length?l.map(x=>fc(+x.soucet,x.mena||"CZK")).join(" + "):fc(0,"CZK");
+  return l.length?l.map(x=>fn(+x.soucet)).join(" + "):fn(0);
 }
 function renderOrf(o){
   $("orf").classList.toggle("hid",!o.length);
