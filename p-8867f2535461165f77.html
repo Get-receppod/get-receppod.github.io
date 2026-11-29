@@ -78,8 +78,8 @@ const SB={u:"https://ijrslhxomgpbcydsryvs.supabase.co",k:"sb_publishable_nCpmQWh
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let tok=null,rt=null,busy=0,mail="",paid=null,rows=[],sortK="registrace",sortD=-1;
-const COLS=[["email","E-mail"],["registrace","Registrace"],["tarif","Tarif"],["obdobi","Období"],["pocet_lidi","Uživatelé"],["stav","Stav"],["cena","Cena"],["konec_obdobi","Konec období"],["zeme","Země"]];
-const W={email:22,registrace:11,tarif:9,obdobi:10,pocet_lidi:9,stav:14,cena:9,konec_obdobi:10,zeme:6};
+const COLS=[["email","E-mail"],["registrace","Registrace"],["tarif","Tarif"],["obdobi","Období"],["pocet_lidi","Uživatelé"],["cena","Cena"],["stav","Stav"],["zeme","Země"]];
+const W={email:25,registrace:13,tarif:9,obdobi:9,pocet_lidi:10,cena:11,stav:15,zeme:8};
 const STAV={registrace:"Registrace",ukonceno:"Ukončeno",aktivni:"Aktivní",zkusebni:"Zkušební doba",odklad:"Odklad platby",pozastaveno:"Pozastaveno",zruseno:"Zrušeno"};
 const OBD={mesicne:"měsíc",rocne:"rok"};
 const fd=v=>{if(!v)return"";const d=new Date(v);return isNaN(d)?"":d.toLocaleDateString("cs-CZ")};
@@ -139,6 +139,7 @@ function cell(r,k){
   if(k=="cena")return fc(r.cena,r.mena);
   if(k=="uzivatele"||k=="pocet_lidi")return r[k]!=null?esc(r[k]):"";
   if(k=="prostredi")return `<span class="mu">${esc(r.prostredi||"")}</span>`;
+  if(k=="zeme"){const z=String(r.zeme||"").trim().toUpperCase(),M={CZE:"CZ",SVK:"SK",CZECHIA:"CZ",SLOVAKIA:"SK"};return esc(M[z]||z.slice(0,2))}
   if(k=="tarif"){const t=String(r.tarif||"");return esc(/plus/i.test(t)?"Plus":/basic/i.test(t)?"Basic":t)}
   return esc(r[k]||"");
 }
